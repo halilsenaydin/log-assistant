@@ -1,0 +1,59 @@
+include common.pug
+
+mixin taskLedger(tasks)
+  .ledger
+    .ledger__head(aria-hidden="true")
+      span.ledger__cell= t('tasks.col_project')
+      span.ledger__cell= t('tasks.col_task')
+      span.ledger__cell= t('tasks.col_progress')
+      span.ledger__cell.is-num= t('tasks.col_estimate')
+      span.ledger__cell.is-num= t('tasks.col_spent')
+      span.ledger__cell.is-num= t('tasks.col_ai_gain')
+      span.ledger__cell.is-num= t('tasks.col_without_ai')
+      span.ledger__cell.is-num= t('tasks.col_variance')
+      span.ledger__cell
+    each task in tasks
+      +taskRow(task)
+
+mixin taskRow(task)
+  - var variance = task.estimate_variance_minutes
+  - var varianceTone = variance >= 0 ? 'is-gain' : 'is-over'
+  - var varianceText = `${variance >= 0 ? '+' : '−'}${minutesToLabel(Math.abs(variance))}`
+  .ledger__row
+    span.ledger__cell.ledger__project(data-label=t('tasks.col_project'))= `#${task.project_no}`
+    span.ledger__cell.ledger__cell--title
+      a.ledger__title(href=`/tasks/${task.id}`, title=task.title)= task.title
+    span.ledger__cell.ledger__cell--meter
+      +meter(task.spent_minutes, task.estimate_minutes, task.ai_gain_minutes, false)
+    span.ledger__cell.is-num(data-label=t('tasks.col_estimate'))= minutesToLabel(task.estimate_minutes)
+    span.ledger__cell.is-num(data-label=t('tasks.col_spent'))= minutesToLabel(task.spent_minutes)
+    span.ledger__cell.is-num(data-label=t('tasks.col_ai_gain'), class=task.ai_gain_minutes > 0 ? 'is-gain' : '')= minutesToLabel(task.ai_gain_minutes)
+    span.ledger__cell.is-num(data-label=t('tasks.col_without_ai'))= minutesToLabel(task.without_ai_equivalent_minutes)
+    span.ledger__cell.is-num(data-label=t('tasks.col_variance'), class=varianceTone)= varianceText
+    span.ledger__cell.ledger__actions
+      button.icon-btn(type="button", data-open-entry-modal, data-task-id=task.id, aria-label=t('tasks.add_entry_button'), title=t('tasks.add_entry_button'))
+        +icon('plus')
+      a.icon-btn(href=`/tasks/${task.id}/edit`, aria-label=t('common.edit'), title=t('common.edit'))
+        +icon('pencil')
+      a.icon-btn.icon-btn--danger(href=`/tasks/${task.id}/delete`, aria-label=t('common.delete'), title=t('common.delete'))
+        +icon('trash')
+
+mixin taskForm(opts)
+  - var v = opts.values || {}
+  - var estimateHoursValue = v.estimate_hours !== undefined ? v.estimate_hours : (v.estimate_minutes !== undefined ? minutesToDecimalHours(v.estimate_minutes) : '')
+  form(method="POST", action=opts.task ? `/tasks/${opts.task.id}` : `/sprints/${opts.sprint.id}/tasks`)
+    .form-grid
+      .field
+        label(for="project_no")= t('tasks.field_project_no')
+        input#project_no(type="text", name="project_no", value=v.project_no || '', required)
+      .field
+        label(for="estimate_hours")= t('tasks.field_estimate')
+        input#estimate_hours(type="number", name="estimate_hours", min="0", step="0.5", value=estimateHoursValue, required)
+      .field.field--wide
+        label(for="title")= t('tasks.field_title')
+        input#title(type="text", name="title", value=v.title || '', required)
+
+    .form-actions
+      if opts.cancelUrl
+        a.btn.btn--ghost(href=opts.cancelUrl)= t('common.cancel')
+      button.btn.btn--primary(type="submit")= t('common.save')

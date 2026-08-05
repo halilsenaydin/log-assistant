@@ -1,0 +1,27 @@
+{
+  "inputs": [
+    {
+      "type": "promptString",
+      "id": "jira-authorization",
+      "description": "Jira gateway Authorization header, e.g. Basic xxxxx",
+      "password": true
+    },
+    {
+      "type": "promptString",
+      "id": "jira-pat",
+      "description": "Jira personal access token",
+      "password": true
+    }
+  ],
+  "servers": {
+    "jira-mcp-server": {
+      "type": "http",
+      "url": "https://agentgateway.eteration.com/jira/mcp",
+      "headers": {
+        "Authorization": "${input:jira-authorization}",
+        "X-Atlassian-Jira-Personal-Access-Token": "${input:jira-pat}",
+        "X-Atlassian-Jira-Url": "https://jira.eteration.com/"
+      }
+    }
+  }
+}

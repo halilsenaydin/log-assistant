@@ -1,0 +1,17 @@
+extends ../layout.pug
+
+block content
+  include ../mixins/task.pug
+  include ../shared/errorList.pug
+
+  - var backUrl = task ? `/tasks/${task.id}` : `/sprints/${sprint.id}`
+
+  .page-head
+    .page-head__main
+      a.eyebrow(href=`/sprints/${sprint.id}`)= sprint.display_name || sprint.name || sprint.start_date
+      h1.page-head__title= task ? t('tasks.edit_title') : t('tasks.new_title')
+
+  .form-page
+    +errorList(errors)
+    .card
+      +taskForm({ sprint, task, values, cancelUrl: backUrl })

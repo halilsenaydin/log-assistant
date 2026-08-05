@@ -1,0 +1,30 @@
+doctype html
+html(lang=lang)
+  head
+    meta(charset="UTF-8")
+    meta(name="viewport", content="width=device-width, initial-scale=1")
+    meta(name="color-scheme", content="light dark")
+    title= typeof title !== 'undefined' && title ? title + ' · ' + t('app.brand') : t('app.brand')
+    script.
+      (function () {
+        try {
+          var saved = localStorage.getItem('theme');
+          var theme = saved || (window.matchMedia('(prefers-color-scheme: dark)').matches ? 'dark' : 'light');
+          document.documentElement.setAttribute('data-theme', theme);
+        } catch (e) {}
+      })();
+    link(rel="preload", as="font", type="font/woff2", href="/vendor/fonts/ibm-plex-sans-latin-ext-400-normal.woff2", crossorigin)
+    link(rel="preload", as="font", type="font/woff2", href="/vendor/fonts/ibm-plex-mono-latin-ext-400-normal.woff2", crossorigin)
+    link(rel="stylesheet", href="/vendor/choices/choices.min.css")
+    link(rel="stylesheet", href="/css/styles.css")
+  body
+    include partials/nav.pug
+    main.container.page
+      block content
+    script(src="/vendor/choices/choices.min.js", defer)
+    script(src="/js/shared/time-utils.js", defer)
+    script(src="/js/select-init.js", defer)
+    script(src="/js/theme.js", defer)
+    script(src="/js/toast.js", defer)
+    script(src="/js/copy-log.js", defer)
+    block scripts

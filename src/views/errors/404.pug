@@ -1,0 +1,11 @@
+extends ../layout.pug
+
+block content
+  .page-head
+    .page-head__main
+      p.eyebrow 404
+      h1.page-head__title= t('errors.not_found_title')
+
+  .empty
+    p= t('errors.not_found_body')
+    a.btn.btn--primary(href="/sprints")= t('errors.back_to_sprints')

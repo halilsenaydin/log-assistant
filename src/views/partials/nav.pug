@@ -1,0 +1,15 @@
+header.topbar
+  .topbar__inner.container
+    a.topbar__brand(href="/sprints")
+      span.topbar__mark(aria-hidden="true")
+      span= t('app.brand')
+    .topbar__controls
+      .segmented(role="group", aria-label=t('nav.language'))
+        a.segmented__item(class=lang === 'tr' ? 'is-active' : '', href="/lang/tr", aria-current=lang === 'tr' ? 'true' : false) TR
+        a.segmented__item(class=lang === 'en' ? 'is-active' : '', href="/lang/en", aria-current=lang === 'en' ? 'true' : false) EN
+      button#theme-toggle.icon-btn(type="button", aria-label=t('nav.theme_toggle'), title=t('nav.theme_toggle'))
+        svg.icon-moon(viewBox="0 0 16 16", fill="none", stroke="currentColor", stroke-width="1.4", stroke-linejoin="round", aria-hidden="true")
+          path(d="M13.2 9.6A5.6 5.6 0 0 1 6.4 2.8a5.6 5.6 0 1 0 6.8 6.8z")
+        svg.icon-sun(viewBox="0 0 16 16", fill="none", stroke="currentColor", stroke-width="1.4", stroke-linecap="round", aria-hidden="true")
+          circle(cx="8", cy="8", r="3.1")
+          path(d="M8 1v1.6M8 13.4V15M15 8h-1.6M2.6 8H1M12.9 3.1l-1.1 1.1M4.2 11.8l-1.1 1.1M12.9 12.9l-1.1-1.1M4.2 4.2L3.1 3.1")

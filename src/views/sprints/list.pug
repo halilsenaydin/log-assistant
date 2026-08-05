@@ -1,0 +1,31 @@
+extends ../layout.pug
+
+block content
+  include ../mixins/common.pug
+
+  .page-head
+    .page-head__main
+      h1.page-head__title= t('sprints.list_title')
+      .page-head__meta
+        span= t('sprints.meta_count', { count: sprints.length })
+    .page-head__actions
+      a.btn.btn--primary(href="/sprints/new")= t('sprints.new_button')
+
+  if sprints.length === 0
+    .empty
+      p= t('sprints.empty_title')
+      a.btn.btn--primary(href="/sprints/new")= t('sprints.empty_cta')
+  else
+    .sprint-grid
+      each s in sprints
+        a.sprint-card(href=`/sprints/${s.id}`)
+          .sprint-card__head
+            div
+              h2.sprint-card__title= s.display_name
+              if s.name
+                p.sprint-card__dates= formatDateRange(s.start_date, s.end_date)
+            span.badge.badge--mono= t('sprints.capacity_badge', { hours: minutesToDecimalHours(s.capacity_minutes) })
+          if s.capacity_minutes > 0
+            +meter(s.sum_estimate_minutes, s.capacity_minutes)
+          else
+            p.hint= t('sprints.capacity_not_set')

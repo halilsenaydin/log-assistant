@@ -1,0 +1,100 @@
+extends ../layout.pug
+
+block content
+  include ../mixins/common.pug
+  include ../mixins/task.pug
+  include ../mixins/entry.pug
+
+  - var range = formatDateRange(sprint.start_date, sprint.end_date)
+  - var weekdays = weekdayCountBetween(sprint.start_date, sprint.end_date)
+  - var overCapacity = sprint.capacity_minutes > 0 && sumEstimateMinutes > sprint.capacity_minutes
+  - var hasRibbonData = sprint.capacity_minutes > 0 || sumEstimateMinutes > 0 || sumSpentMinutes > 0
+
+  .page-head
+    .page-head__main
+      a.eyebrow(href="/sprints")= t('sprints.list_title')
+      h1.page-head__title= sprint.display_name
+      .page-head__meta
+        span.num= range
+        span.sep ·
+        span= t('sprints.meta_weekdays', { count: weekdays })
+        span.sep ·
+        span= t('sprints.meta_tasks', { count: tasks.length })
+    .page-head__actions
+      a.btn(href=`/sprints/${sprint.id}/export.csv`)= t('sprints.export_csv')
+      a.btn.btn--ghost(href=`/sprints/${sprint.id}/edit`)= t('common.edit')
+      a.btn.btn--ghost.btn--danger(href=`/sprints/${sprint.id}/delete`)= t('common.delete')
+
+  section.section
+    .card.stack
+      .section__head
+        h2.section__title= t('sprints.capacity_section_title')
+      if sprint.capacity_minutes === 0
+        .alert.alert--info= t('sprints.capacity_not_set')
+      if hasRibbonData
+        +capacityRibbon({ capacity: sprint.capacity_minutes, planned: sumEstimateMinutes, spent: sumSpentMinutes, gain: sumAiGainMinutes })
+        if overCapacity
+          .alert.alert--warning= t('sprints.capacity_over')
+        p.hint= t('sprints.meter_gain_hint')
+
+  section.section
+    .section__head
+      .section__head-left
+        h2.section__title= t('sprints.tasks_title')
+        span.badge.badge--mono= tasks.length
+      button.btn.btn--primary(type="button", data-open-task-modal)= t('sprints.add_task_button')
+    if tasks.length === 0
+      .empty
+        p= t('sprints.tasks_empty')
+        button.btn.btn--primary(type="button", data-open-task-modal)= t('sprints.add_task_button')
+    else
+      +taskLedger(tasks)
+
+  section.section
+    .section__head
+      .section__head-left
+        h2.section__title= t('sprints.unrelated_title')
+        span.num.hint= minutesToLabel(sumUnrelatedMinutes)
+      button.btn(type="button", data-open-entry-modal)= t('entries.add_button')
+    p.section__hint= t('sprints.unrelated_hint')
+    if unrelatedEntries.length === 0
+      .empty
+        p= t('sprints.unrelated_empty')
+    else
+      .card
+        +entryTable(unrelatedEntries, t('sprints.unrelated_empty'))
+
+  section.section
+    .section__head
+      h2.section__title= t('sprints.days_title')
+    if dayGroups.length === 0
+      .empty
+        p= t('sprints.days_empty')
+    else
+      +dayGroups(dayGroups, true)
+
+  dialog#entry-modal.modal(aria-labelledby="entry-modal-title")
+    .modal__inner
+      .modal__head
+        h2#entry-modal-title.modal__title= t('entries.add_title')
+        button.icon-btn(type="button", data-close-modal, aria-label=t('common.close'), title=t('common.close'))
+          svg(viewBox="0 0 16 16", fill="none", stroke="currentColor", stroke-width="1.5", stroke-linecap="round", aria-hidden="true")
+            path(d="M4 4l8 8M12 4l-8 8")
+      .modal__body
+        +entryForm({ sprint, tasks, entry: null, formAction: `/sprints/${sprint.id}/entries`, values: {} })
+
+  dialog#task-modal.modal(aria-labelledby="task-modal-title")
+    .modal__inner
+      .modal__head
+        h2#task-modal-title.modal__title= t('tasks.new_title')
+        button.icon-btn(type="button", data-close-modal, aria-label=t('common.close'), title=t('common.close'))
+          svg(viewBox="0 0 16 16", fill="none", stroke="currentColor", stroke-width="1.5", stroke-linecap="round", aria-hidden="true")
+            path(d="M4 4l8 8M12 4l-8 8")
+      .modal__body
+        +taskForm({ sprint, task: null, values: {} })
+
+block scripts
+  script(src="/js/duration-input.js", defer)
+  script(src="/js/modal.js", defer)
+  script(src="/js/entry-modal.js", defer)
+  script(src="/js/task-modal.js", defer)

@@ -1,0 +1,14 @@
+extends ../layout.pug
+
+block content
+  .page-head
+    .page-head__main
+      h1.page-head__title= title
+
+  .form-page
+    .card
+      p= message
+      .form-actions
+        a.btn.btn--ghost(href=cancelUrl)= t('common.cancel')
+        form.inline-form(method="POST", action=postUrl)
+          button.btn.btn--danger(type="submit")= t('common.yes_delete')

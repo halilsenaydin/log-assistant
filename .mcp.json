@@ -1,0 +1,9 @@
+{
+  "mcpServers": {
+    "jira": {
+      "type": "http",
+      "url": "https://agentgateway.eteration.com/jira/mcp",
+      "headersHelper": "node ${CLAUDE_PROJECT_DIR:-.}/scripts/jira-headers.js"
+    }
+  }
+}

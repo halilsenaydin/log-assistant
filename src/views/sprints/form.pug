@@ -1,0 +1,42 @@
+extends ../layout.pug
+
+block content
+  include ../shared/errorList.pug
+
+  - var v = values || {}
+  - var capacityHoursValue = v.capacity_hours !== undefined ? v.capacity_hours : (v.capacity_minutes !== undefined ? minutesToDecimalHours(v.capacity_minutes) : '')
+  - var hintTemplate = t('sprints.capacity_hint_computed', { hours: '{{hours}}', weeks: '{{weeks}}', hoursPerDay: '{{hoursPerDay}}' })
+  - var backUrl = sprint ? `/sprints/${sprint.id}` : '/sprints'
+
+  .page-head
+    .page-head__main
+      a.eyebrow(href=backUrl)= sprint ? sprint.display_name : t('sprints.list_title')
+      h1.page-head__title= sprint ? t('sprints.edit_title') : t('sprints.new_title')
+
+  .form-page
+    +errorList(errors)
+    .card
+      form#sprint-form(method="POST", action=sprint ? `/sprints/${sprint.id}` : '/sprints')
+        .form-grid
+          .field.field--wide
+            label(for="name")= t('sprints.field_name')
+            input#name(type="text", name="name", value=v.name || '', placeholder=t('sprints.field_name_placeholder'))
+          .field
+            label(for="start_date")= t('sprints.field_start')
+            input#start_date(type="date", name="start_date", value=v.start_date || '', required)
+          .field
+            label(for="end_date")= t('sprints.field_end')
+            input#end_date(type="date", name="end_date", value=v.end_date || '', required)
+          .field.field--wide
+            label(for="capacity_hours")= t('sprints.field_capacity')
+            .capacity-field
+              input#capacity_hours(type="number", name="capacity_hours", min="0", step="0.5", value=capacityHoursValue)
+              button#capacity-suggest-btn.btn(type="button")= t('sprints.capacity_suggest_button')
+            p.hint#capacity-hint(data-hint-template=hintTemplate)= t('sprints.capacity_hint')
+
+        .form-actions
+          a.btn.btn--ghost(href=backUrl)= t('common.cancel')
+          button.btn.btn--primary(type="submit")= t('common.save')
+
+block scripts
+  script(src="/js/capacity-suggest.js", defer)

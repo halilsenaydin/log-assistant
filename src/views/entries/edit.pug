@@ -1,0 +1,24 @@
+extends ../layout.pug
+
+block content
+  include ../mixins/entry.pug
+  include ../shared/errorList.pug
+
+  - var backUrl = entry && entry.task_id ? `/tasks/${entry.task_id}` : `/sprints/${sprint.id}`
+
+  .page-head
+    .page-head__main
+      a.eyebrow(href=`/sprints/${sprint.id}`)= sprint.display_name
+      h1.page-head__title= entry ? t('entries.edit_title') : t('entries.add_title')
+
+  .form-page
+    +errorList(errors)
+    .card
+      +entryForm({ sprint, tasks, entry, formAction, values, cancelUrl: backUrl })
+
+block scripts
+  script(src="/js/duration-input.js", defer)
+  script.
+    document.addEventListener('DOMContentLoaded', function () {
+      window.initEntryFormSelects(document.querySelector('.entry-form'));
+    });

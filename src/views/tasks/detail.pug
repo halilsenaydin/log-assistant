@@ -1,0 +1,50 @@
+extends ../layout.pug
+
+block content
+  include ../mixins/common.pug
+  include ../mixins/entry.pug
+
+  - var variance = task.estimate_variance_minutes
+  - var varianceText = variance > 0 ? t('tasks.variance_early_text', { duration: minutesToLabel(variance) }) : (variance < 0 ? t('tasks.variance_late_text', { duration: minutesToLabel(Math.abs(variance)) }) : t('tasks.variance_exact_text'))
+
+  .page-head
+    .page-head__main
+      a.eyebrow(href=`/sprints/${sprint.id}`)= sprint.display_name
+      h1.page-head__title= task.title
+      .page-head__meta
+        span.num= `#${task.project_no}`
+        span.sep ·
+        span= t('tasks.estimate_badge', { duration: minutesToLabel(task.estimate_minutes) })
+    .page-head__actions
+      a.btn.btn--ghost(href=`/tasks/${task.id}/edit`)= t('common.edit')
+      a.btn.btn--ghost.btn--danger(href=`/tasks/${task.id}/delete`)= t('common.delete')
+
+  section.section
+    .card.stack
+      .section__head
+        h2.section__title= t('tasks.summary_title')
+      +meter(task.spent_minutes, task.estimate_minutes, task.ai_gain_minutes)
+      +readout([{ label: t('tasks.col_estimate'), value: minutesToLabel(task.estimate_minutes) }, { label: t('tasks.col_spent'), value: minutesToLabel(task.spent_minutes) }, { label: t('tasks.col_ai_gain'), value: minutesToLabel(task.ai_gain_minutes), tone: task.ai_gain_minutes > 0 ? 'gain' : null }, { label: t('tasks.col_without_ai'), value: minutesToLabel(task.without_ai_equivalent_minutes) }, { label: t('tasks.col_variance'), value: `${variance >= 0 ? '+' : '−'}${minutesToLabel(Math.abs(variance))}`, tone: variance >= 0 ? 'gain' : 'over' }])
+      p.hint= varianceText
+
+  section.section
+    .section__head
+      h2.section__title= t('entries.add_title')
+    .card
+      +entryForm({ sprint, tasks, entry: null, formAction: `/sprints/${sprint.id}/entries`, presetTaskId: task.id, values: {} })
+
+  section.section
+    .section__head
+      h2.section__title= t('tasks.days_title')
+    if dayGroups.length === 0
+      .empty
+        p= t('tasks.days_empty')
+    else
+      +dayGroups(dayGroups, false)
+
+block scripts
+  script(src="/js/duration-input.js", defer)
+  script.
+    document.addEventListener('DOMContentLoaded', function () {
+      window.initEntryFormSelects(document.querySelector('.entry-form'));
+    });
