@@ -21,8 +21,9 @@
       var form = dialog.querySelector('.entry-form');
       resetForm(form);
       if (!selects) selects = window.initEntryFormSelects(form);
-      selects.taskChoices.setChoiceByValue(String(trigger.getAttribute('data-task-id') || ''));
       selects.kindChoices.setChoiceByValue('work');
+      selects.syncTask();
+      selects.taskChoices.setChoiceByValue(String(trigger.getAttribute('data-task-id') || ''));
     });
   });
 })();

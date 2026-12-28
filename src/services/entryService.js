@@ -3,6 +3,11 @@ const { ValidationError, requireISODate } = require('../utils/validation');
 const { parseHoursMinutesToMinutes, splitMinutes, formatWorklogDuration } = require('../shared/time-utils');
 const taskService = require('./taskService');
 
+const ENTRY_KINDS = ['work', 'meeting', 'ritual'];
+
+/** Worklog labels for entries without a description, in English like the rest of the worklog. */
+const WORKLOG_LABELS = { work: 'Work', meeting: 'Meeting', ritual: 'Ritual' };
+
 /**
  * Interprets a checkbox value coming from a URL-encoded form body.
  * @param {*} value Raw field value.
@@ -46,10 +51,11 @@ function validateEntryInput(input) {
   const errors = [];
   const entry_date = requireISODate(input.entry_date, 'validation.entry_date_invalid', errors);
 
-  const kind = input.kind === 'meeting' ? 'meeting' : input.kind === 'work' ? 'work' : null;
+  const kind = ENTRY_KINDS.includes(input.kind) ? input.kind : null;
   if (!kind) errors.push({ key: 'validation.kind_required' });
 
-  const task = resolveTaskId(input.task_id, errors);
+  // Rituals live in the gap beside the capacity, so they never count toward a task.
+  const task = kind === 'ritual' ? null : resolveTaskId(input.task_id, errors);
 
   const duration_minutes = parseHoursMinutesToMinutes(input.duration_hours, input.duration_minutes);
   if (duration_minutes <= 0) errors.push({ key: 'validation.duration_zero' });
@@ -60,8 +66,8 @@ function validateEntryInput(input) {
     ai_without_minutes = parseHoursMinutesToMinutes(input.ai_without_hours, input.ai_without_minutes);
     if (ai_without_minutes <= 0) {
       errors.push({ key: 'validation.ai_without_required' });
-    } else if (ai_without_minutes < duration_minutes) {
-      errors.push({ key: 'validation.ai_without_too_low' });
+    } else if (ai_without_minutes <= duration_minutes) {
+      errors.push({ key: 'validation.ai_no_gain' });
     }
   }
 
@@ -158,7 +164,7 @@ function deleteEntry(entryId) {
 function formatDayLog(entries) {
   return entries
     .map((entry) => {
-      const label = entry.description || entry.task_title || (entry.kind === 'meeting' ? 'Meeting' : 'Work');
+      const label = entry.description || entry.task_title || WORKLOG_LABELS[entry.kind];
       return `${formatWorklogDuration(entry.duration_minutes)} - ${label}`;
     })
     .join('\n');

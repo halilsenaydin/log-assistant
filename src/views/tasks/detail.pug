@@ -12,7 +12,7 @@ block content
       a.eyebrow(href=`/sprints/${sprint.id}`)= sprint.display_name
       h1.page-head__title= task.title
       .page-head__meta
-        span.num= `#${task.project_no}`
+        span= `#${task.project_no}`
         span.sep ·
         span= t('tasks.estimate_badge', { duration: minutesToLabel(task.estimate_minutes) })
     .page-head__actions

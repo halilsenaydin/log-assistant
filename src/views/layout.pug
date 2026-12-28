@@ -18,8 +18,9 @@ html(lang=lang)
     link(rel="stylesheet", href="/vendor/choices/choices.min.css")
     link(rel="stylesheet", href="/css/styles.css")
   body
+    a.skip-link.btn(href="#main")= t('nav.skip')
     include partials/nav.pug
-    main.container.page
+    main#main.container.page(tabindex="-1")
       block content
     script(src="/vendor/choices/choices.min.js", defer)
     script(src="/js/shared/time-utils.js", defer)
@@ -27,4 +28,5 @@ html(lang=lang)
     script(src="/js/theme.js", defer)
     script(src="/js/toast.js", defer)
     script(src="/js/copy-log.js", defer)
+    script(src="/js/bar-tip.js", defer)
     block scripts

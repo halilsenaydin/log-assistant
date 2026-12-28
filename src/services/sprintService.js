@@ -1,12 +1,13 @@
 const db = require('../db');
 const { ValidationError, requireISODate } = require('../utils/validation');
-const { formatDateRange } = require('../shared/time-utils');
+const { formatDateRange, weekdayCountBetween, workingDaysBetween, HOURS_PER_FULL_DAY } = require('../shared/time-utils');
 const taskService = require('./taskService');
 
 /**
  * Validates a submitted sprint form.
  * @param {Object} input Form body.
- * @returns {{name: string|null, start_date: string, end_date: string, capacity_minutes: number}} Clean values.
+ * @returns {{name: string|null, start_date: string, end_date: string, capacity_minutes: number,
+ *   leave_days: number}} Clean values.
  * @throws {ValidationError} When any field is invalid.
  */
 function validateSprintInput(input) {
@@ -23,9 +24,15 @@ function validateSprintInput(input) {
   } else {
     capacity_minutes = Math.round(capacityHours * 60);
   }
+  const leave_days = input.leave_days ? Number(input.leave_days) : 0;
+  if (Number.isNaN(leave_days) || leave_days < 0) {
+    errors.push({ key: 'validation.leave_invalid' });
+  } else if (start_date && end_date && leave_days > weekdayCountBetween(start_date, end_date)) {
+    errors.push({ key: 'validation.leave_too_long' });
+  }
   const name = input.name ? String(input.name).trim() : null;
   if (errors.length) throw new ValidationError(errors);
-  return { name, start_date, end_date, capacity_minutes };
+  return { name, start_date, end_date, capacity_minutes, leave_days };
 }
 
 /**
@@ -47,8 +54,8 @@ function displayName(sprint, lang) {
 function createSprint(input) {
   const data = validateSprintInput(input);
   const result = db
-    .prepare('INSERT INTO sprints (name, start_date, end_date, capacity_minutes) VALUES (?, ?, ?, ?)')
-    .run(data.name, data.start_date, data.end_date, data.capacity_minutes);
+    .prepare('INSERT INTO sprints (name, start_date, end_date, capacity_minutes, leave_days) VALUES (?, ?, ?, ?, ?)')
+    .run(data.name, data.start_date, data.end_date, data.capacity_minutes, data.leave_days);
   return result.lastInsertRowid;
 }
 
@@ -61,11 +68,14 @@ function createSprint(input) {
  */
 function updateSprint(sprintId, input) {
   const data = validateSprintInput(input);
-  db.prepare('UPDATE sprints SET name = ?, start_date = ?, end_date = ?, capacity_minutes = ? WHERE id = ?').run(
+  db.prepare(
+    'UPDATE sprints SET name = ?, start_date = ?, end_date = ?, capacity_minutes = ?, leave_days = ? WHERE id = ?'
+  ).run(
     data.name,
     data.start_date,
     data.end_date,
     data.capacity_minutes,
+    data.leave_days,
     sprintId
   );
 }
@@ -91,17 +101,25 @@ function deleteSprint(sprintId) {
 }
 
 /**
- * Reads every sprint with its planned effort, newest first.
+ * Reads every sprint with its planned, spent and AI-gained effort, newest first.
+ * Entries without a task are left out, as on the dashboard.
  * @param {string} lang Language code.
- * @returns {Array<Object>} Sprints including `sum_estimate_minutes`.
+ * @returns {Array<Object>} Sprints including `sum_estimate_minutes`, `sum_spent_minutes` and `sum_ai_gain_minutes`.
  */
 function getAllSprints(lang) {
   const rows = db
     .prepare(
-      `SELECT s.*, COALESCE(SUM(t.estimate_minutes), 0) AS sum_estimate_minutes
+      `SELECT s.*,
+         COALESCE(t.estimate, 0) AS sum_estimate_minutes,
+         COALESCE(e.spent, 0) AS sum_spent_minutes,
+         COALESCE(e.gain, 0) AS sum_ai_gain_minutes
        FROM sprints s
-       LEFT JOIN tasks t ON t.sprint_id = s.id
-       GROUP BY s.id
+       LEFT JOIN (SELECT sprint_id, SUM(estimate_minutes) AS estimate FROM tasks GROUP BY sprint_id) t
+         ON t.sprint_id = s.id
+       LEFT JOIN (
+         SELECT sprint_id, SUM(duration_minutes) AS spent, SUM(COALESCE(ai_without_minutes - duration_minutes, 0)) AS gain
+         FROM entries WHERE task_id IS NOT NULL GROUP BY sprint_id
+       ) e ON e.sprint_id = s.id
        ORDER BY s.start_date DESC, s.id DESC`
     )
     .all();
@@ -132,25 +150,60 @@ function countSprintChildren(sprintId) {
   return { taskCount: taskRow.count, entryCount: entryRow.count, entryMinutes: entryRow.minutes };
 }
 
+const sumMinutes = (entries) => entries.reduce((sum, entry) => sum + entry.duration_minutes, 0);
+
+/**
+ * Balances a sprint's working hours, all in minutes.
+ * @param {{capacity: number, fullTime: number, spent: number, offTask: number}} input
+ *   `fullTime` is every working hour of the sprint; what the capacity leaves of
+ *   it is the gap for rituals and unrelated work, logged as `offTask`.
+ * @returns {{total: number, gap: number, fromGap: number, overtime: number}}
+ *   `fromGap` is task time that ate into the gap.
+ */
+function balanceSprint({ capacity, fullTime, spent, offTask }) {
+  const total = Math.max(fullTime, capacity);
+  const gap = total - capacity;
+  return {
+    total,
+    gap,
+    fromGap: Math.min(Math.max(0, spent - capacity), Math.max(0, gap - offTask)),
+    overtime: Math.max(0, spent + offTask - total),
+  };
+}
+
 /**
  * Collects everything the sprint dashboard renders, with all totals computed live.
  * @param {number|string} sprintId Sprint id.
  * @param {string} lang Language code.
- * @returns {Object|null} Sprint, tasks, unrelated entries and totals, or null when the sprint is missing.
+ * @returns {Object|null} Sprint, tasks, ritual and unrelated entries, totals and the hour balance, or null when the sprint is missing.
  */
 function getSprintSummary(sprintId, lang) {
   const sprint = getSprintById(sprintId, lang);
   if (!sprint) return null;
   const tasks = taskService.getTasksWithStatsForSprint(sprintId);
-  const unrelatedEntries = getUnrelatedEntries(sprintId);
+  const offTaskEntries = getUnrelatedEntries(sprintId);
+  const ritualEntries = offTaskEntries.filter((entry) => entry.kind === 'ritual');
+  const unrelatedEntries = offTaskEntries.filter((entry) => entry.kind !== 'ritual');
+  const spent = tasks.reduce((sum, task) => sum + task.spent_minutes, 0);
+  const ritual = sumMinutes(ritualEntries);
+  const unrelated = sumMinutes(unrelatedEntries);
+  const workingDays = workingDaysBetween(sprint.start_date, sprint.end_date, sprint.leave_days);
   return {
     sprint,
     tasks,
+    ritualEntries,
     unrelatedEntries,
     sumEstimateMinutes: tasks.reduce((sum, task) => sum + task.estimate_minutes, 0),
-    sumSpentMinutes: tasks.reduce((sum, task) => sum + task.spent_minutes, 0),
+    sumSpentMinutes: spent,
     sumAiGainMinutes: tasks.reduce((sum, task) => sum + task.ai_gain_minutes, 0),
-    sumUnrelatedMinutes: unrelatedEntries.reduce((sum, entry) => sum + entry.duration_minutes, 0),
+    sumUnrelatedMinutes: unrelated,
+    sumRitualMinutes: ritual,
+    balance: balanceSprint({
+      capacity: sprint.capacity_minutes,
+      fullTime: workingDays * HOURS_PER_FULL_DAY * 60,
+      spent,
+      offTask: ritual + unrelated,
+    }),
   };
 }
 
@@ -162,6 +215,7 @@ module.exports = {
   getAllSprints,
   getUnrelatedEntries,
   countSprintChildren,
+  balanceSprint,
   getSprintSummary,
   displayName,
 };

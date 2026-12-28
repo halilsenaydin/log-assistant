@@ -103,7 +103,7 @@
   --sunken: #f4f6f7;
   --ink: #111820;
   --ink-2: #4a5563;
-  --ink-3: #78838f;
+  --ink-3: #616c78;
   --rule: #dde2e6;
   --rule-strong: #c7ced4;
 
@@ -112,11 +112,15 @@
   --accent-soft: #e1eef0;
   --accent-fg: #ffffff;
   --gain: #14664a;
+  --gain-line: #1a9a64;
   --gain-soft: #dff0e7;
   --over: #a3341f;
   --over-soft: #f7e3de;
   --brass: #7a5b12;
   --brass-soft: #f2ead7;
+
+  /* Second bar color: 3:1 against the track in both themes. */
+  --accent-mid: color-mix(in srgb, var(--accent) 66%, var(--surface));
 
   --font-sans: 'IBM Plex Sans', -apple-system, 'Segoe UI', Roboto, Helvetica, Arial, sans-serif;
   --font-mono: 'IBM Plex Mono', ui-monospace, 'Cascadia Mono', Consolas, 'Courier New', monospace;
@@ -145,7 +149,7 @@
   --sunken: #1b2429;
   --ink: #e6ebee;
   --ink-2: #9ba8b2;
-  --ink-3: #6e7c87;
+  --ink-3: #7f8d98;
   --rule: #27333a;
   --rule-strong: #35434c;
 
@@ -154,6 +158,7 @@
   --accent-soft: #123037;
   --accent-fg: #08161a;
   --gain: #57c99a;
+  --gain-line: #57c99a;
   --gain-soft: #102e25;
   --over: #e0765c;
   --over-soft: #331913;
@@ -173,7 +178,7 @@
     --sunken: #1b2429;
     --ink: #e6ebee;
     --ink-2: #9ba8b2;
-    --ink-3: #6e7c87;
+    --ink-3: #7f8d98;
     --rule: #27333a;
     --rule-strong: #35434c;
 
@@ -182,6 +187,7 @@
     --accent-soft: #123037;
     --accent-fg: #08161a;
     --gain: #57c99a;
+    --gain-line: #57c99a;
     --gain-soft: #102e25;
     --over: #e0765c;
     --over-soft: #331913;
@@ -235,7 +241,8 @@ ul {
   outline-offset: 2px;
 }
 
-/* The one rule that keeps every duration in the app aligned in its column. */
+/* Mono is for the figures beside the bars. Tables and badges stay in the sans,
+   whose digits are equally wide too. */
 .num {
   font-family: var(--font-mono);
   font-variant-numeric: tabular-nums;
@@ -253,6 +260,8 @@ ul {
 
 a.eyebrow {
   display: inline-block;
+  margin-block: -6px;
+  padding-block: 6px;
   text-decoration: none;
 }
 
@@ -262,6 +271,22 @@ a.eyebrow:hover {
 
 .muted {
   color: var(--ink-2);
+}
+
+.skip-link {
+  position: fixed;
+  top: var(--s2);
+  left: var(--s2);
+  z-index: 30;
+}
+
+.skip-link:not(:focus) {
+  transform: translateY(-200%);
+}
+
+/* Focused only by the skip link, where a ring around the page says nothing. */
+main:focus {
+  outline: none;
 }
 
 .sr-only {
@@ -426,6 +451,7 @@ a.eyebrow:hover {
 
 .topbar__brand {
   display: inline-flex;
+  align-self: stretch;
   align-items: center;
   gap: var(--s2);
   font-size: 0.875rem;
@@ -460,7 +486,7 @@ a.eyebrow:hover {
 .segmented__item {
   display: inline-flex;
   align-items: center;
-  height: 22px;
+  height: 24px;
   padding: 0 var(--s2);
   border-radius: var(--r-sm);
   font-size: 0.6875rem;
@@ -606,8 +632,6 @@ a.eyebrow:hover {
   padding: 0 var(--s3);
   background: var(--sunken);
   border-color: var(--rule);
-  font-family: var(--font-mono);
-  font-variant-numeric: tabular-nums;
 }
 
 .btn--chip:hover {
@@ -670,7 +694,6 @@ select {
 
 input[type='date'],
 input[type='number'] {
-  font-family: var(--font-mono);
   font-variant-numeric: tabular-nums;
 }
 
@@ -766,6 +789,10 @@ select:focus-visible {
   color: var(--gain);
 }
 
+#ai-gain-preview.is-over {
+  color: var(--over);
+}
+
 .form-actions {
   display: flex;
   justify-content: flex-end;
@@ -842,23 +869,31 @@ select:focus-visible {
   color: var(--brass);
 }
 
+.badge--ritual {
+  background: var(--sunken);
+  border-color: var(--rule-strong);
+  color: var(--ink-2);
+}
+
 .badge--ai {
   background: var(--gain-soft);
   border-color: transparent;
   color: var(--gain);
-  font-family: var(--font-mono);
+}
+
+.badge--ai svg {
+  width: 10px;
+  height: 10px;
+  margin-right: var(--s1);
 }
 
 .badge--task {
   display: inline-block;
+  vertical-align: middle;
   max-width: min(100%, 15rem);
   line-height: 18px;
   overflow: hidden;
   text-overflow: ellipsis;
-}
-
-.badge--mono {
-  font-family: var(--font-mono);
 }
 
 /* Capacity ribbon */
@@ -897,7 +932,7 @@ select:focus-visible {
   left: 50%;
   transform: translateX(-50%);
   font-family: var(--font-mono);
-  font-size: 0.625rem;
+  font-size: 0.6875rem;
   line-height: 1;
   color: var(--ink-3);
 }
@@ -936,15 +971,21 @@ select:focus-visible {
   bottom: 0;
   left: var(--x, 0%);
   width: var(--w);
+  transform-origin: left;
   animation: bar-grow 0.5s cubic-bezier(0.2, 0.7, 0.3, 1) both;
 }
 
 .ribbon__bar--planned {
-  background: color-mix(in srgb, var(--accent) 34%, var(--surface));
+  background: var(--accent-mid);
 }
 
 .ribbon__bar--spent {
   background: var(--accent);
+}
+
+.ribbon__bar--spent.is-over,
+.ribbon__swatch--spent.is-over {
+  background: var(--over);
 }
 
 .ribbon__bar--gain {
@@ -968,6 +1009,13 @@ select:focus-visible {
   z-index: 2;
 }
 
+/* Widens the 2px line for the pointer. */
+.ribbon__cap::after {
+  content: '';
+  position: absolute;
+  inset: 0 -4px;
+}
+
 .ribbon__cap-label {
   position: absolute;
   top: -42px;
@@ -980,9 +1028,7 @@ select:focus-visible {
   border-radius: 999px;
   background: var(--ink);
   color: var(--surface);
-  font-family: var(--font-mono);
-  font-variant-numeric: tabular-nums;
-  font-size: 0.625rem;
+  font-size: 0.6875rem;
   line-height: 1;
   white-space: nowrap;
 }
@@ -1015,8 +1061,7 @@ select:focus-visible {
 }
 
 .ribbon__swatch--planned {
-  background: color-mix(in srgb, var(--accent) 34%, var(--surface));
-  box-shadow: inset 0 0 0 1px var(--rule-strong);
+  background: var(--accent-mid);
 }
 
 .ribbon__swatch--spent {
@@ -1045,6 +1090,10 @@ select:focus-visible {
   color: var(--ink);
 }
 
+.ribbon__key-value.is-gain {
+  color: var(--gain);
+}
+
 .ribbon__scale-note {
   margin-left: auto;
   font-size: 0.75rem;
@@ -1053,7 +1102,7 @@ select:focus-visible {
 
 @keyframes bar-grow {
   from {
-    width: 0;
+    transform: scaleX(0);
   }
 }
 
@@ -1108,6 +1157,98 @@ select:focus-visible {
   color: var(--ink-3);
 }
 
+.meter__cap {
+  position: absolute;
+  top: 0;
+  bottom: 0;
+  width: 2px;
+  margin-left: -1px;
+  background: var(--ink);
+}
+
+.sprint-meter.is-over .meter__label {
+  color: var(--over);
+}
+
+.sprint-meter.has-gain .meter__label {
+  color: var(--gain);
+}
+
+.meter__part {
+  position: absolute;
+  top: 0;
+  bottom: 0;
+  left: var(--x);
+  width: var(--w);
+}
+
+.meter__part + .meter__part {
+  border-left: 2px solid var(--surface);
+}
+
+/* Name and value of the hovered part of a bar */
+
+/* Makes the thin meters easier to hit without taking more room. */
+.meter .bar-hit,
+.gap .bar-hit {
+  margin-block: calc(-1 * var(--s1));
+  padding-block: var(--s1);
+}
+
+.bar-tip {
+  position: fixed;
+  z-index: 50;
+  display: flex;
+  gap: var(--s3);
+  padding: var(--s1) var(--s3);
+  border-radius: var(--r);
+  background: var(--ink);
+  color: var(--surface);
+  font-size: 0.75rem;
+  white-space: nowrap;
+  pointer-events: none;
+}
+
+.bar-tip--gain {
+  background: var(--gain);
+}
+
+.bar-tip[hidden] {
+  display: none;
+}
+
+/* One color per kind of off-task time, shared by the gap bar and the records */
+
+.is-unrelated {
+  background: var(--accent-mid);
+}
+
+.is-ritual {
+  background: var(--brass);
+}
+
+.legend--plain {
+  padding-top: 0;
+  border-top: 0;
+}
+
+/* Gap beside the capacity */
+
+.gap {
+  display: grid;
+  gap: var(--s2);
+  padding-top: var(--s4);
+  border-top: 1px solid var(--rule);
+}
+
+.gap__head {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: var(--s3);
+  font-size: 0.8125rem;
+}
+
 /* Readout */
 
 .readout {
@@ -1147,11 +1288,19 @@ select:focus-visible {
 /* Task ledger */
 
 .ledger {
-  --cols: 4.75rem minmax(11rem, 1fr) 6rem 5rem 5.5rem 5rem 5.5rem 5.5rem 5.75rem;
+  --cols: 4.75rem minmax(11rem, 1fr) 6rem 5rem 5.5rem 5.75rem 5.5rem 5.5rem 5.75rem;
   background: var(--surface);
   border: 1px solid var(--rule);
   border-radius: var(--r);
-  overflow: hidden;
+}
+
+/* Rounded here instead of clipping the ledger, which would cut the bar values off. */
+.ledger__head {
+  border-radius: var(--r) var(--r) 0 0;
+}
+
+.ledger__row:last-child {
+  border-radius: 0 0 var(--r) var(--r);
 }
 
 .ledger__head,
@@ -1173,7 +1322,7 @@ select:focus-visible {
 }
 
 .ledger__head .ledger__cell {
-  font-size: 0.625rem;
+  font-size: 0.6875rem;
   font-weight: 600;
   line-height: 1.25;
   text-transform: uppercase;
@@ -1204,13 +1353,10 @@ select:focus-visible {
 .ledger__cell.is-num {
   justify-self: end;
   text-align: right;
-  font-family: var(--font-mono);
-  font-variant-numeric: tabular-nums;
 }
 
 .ledger__project {
-  font-family: var(--font-mono);
-  font-size: 0.75rem;
+  font-size: 0.8125rem;
   color: var(--ink-3);
 }
 
@@ -1219,7 +1365,7 @@ select:focus-visible {
   -webkit-line-clamp: 2;
   -webkit-box-orient: vertical;
   overflow: hidden;
-  font-size: 0.875rem;
+  font-size: 0.8125rem;
   font-weight: 500;
   line-height: 1.35;
   color: var(--ink);
@@ -1235,7 +1381,7 @@ select:focus-visible {
   display: flex;
   justify-content: flex-end;
   gap: var(--s1);
-  opacity: 0.35;
+  opacity: 0.7;
   transition: opacity 0.12s ease;
 }
 
@@ -1262,7 +1408,7 @@ select:focus-visible {
 .ledger-table th {
   padding: var(--s2) var(--s3);
   border-bottom: 1px solid var(--rule);
-  font-size: 0.625rem;
+  font-size: 0.6875rem;
   font-weight: 600;
   text-align: left;
   text-transform: uppercase;
@@ -1287,13 +1433,10 @@ select:focus-visible {
 
 .ledger-table .is-num {
   text-align: right;
-  font-family: var(--font-mono);
-  font-variant-numeric: tabular-nums;
   white-space: nowrap;
 }
 
-.ledger-table .col-date {
-  font-family: var(--font-mono);
+.ledger-table td.col-date {
   font-variant-numeric: tabular-nums;
   color: var(--ink-2);
   white-space: nowrap;
@@ -1314,6 +1457,14 @@ select:focus-visible {
 
 .ledger-table--with-task {
   min-width: 46rem;
+}
+
+.ledger-table--with-date {
+  min-width: 41rem;
+}
+
+.ledger-table--grouped .c-date {
+  width: 7rem;
 }
 
 .ledger-table--grouped .c-kind {
@@ -1341,7 +1492,7 @@ select:focus-visible {
   display: none;
 }
 
-.ledger-table .col-desc {
+.ledger-table td.col-desc {
   color: var(--ink-2);
 }
 
@@ -1353,7 +1504,7 @@ select:focus-visible {
 .row-actions {
   display: inline-flex;
   gap: var(--s1);
-  opacity: 0.35;
+  opacity: 0.7;
   transition: opacity 0.12s ease;
 }
 
@@ -1384,6 +1535,10 @@ select:focus-visible {
   padding-top: 0;
 }
 
+.day:last-child {
+  padding-bottom: 0;
+}
+
 .day__head {
   position: sticky;
   top: calc(var(--topbar-h) + var(--s3));
@@ -1409,10 +1564,19 @@ select:focus-visible {
 }
 
 .day__total {
-  font-family: var(--font-mono);
-  font-variant-numeric: tabular-nums;
-  font-size: 0.75rem;
+  font-size: 0.8125rem;
   color: var(--ink-3);
+}
+
+.off-task__name {
+  display: flex;
+  align-items: center;
+  gap: var(--s2);
+}
+
+.off-task__total {
+  font-weight: 600;
+  color: var(--ink);
 }
 
 /* Sprint cards */
@@ -1425,6 +1589,7 @@ select:focus-visible {
 
 .sprint-card {
   display: grid;
+  align-content: start;
   gap: var(--s3);
   padding: var(--s4) var(--s5) var(--s5);
   background: var(--surface);
@@ -1432,11 +1597,31 @@ select:focus-visible {
   border-radius: var(--r);
   color: inherit;
   text-decoration: none;
-  transition: border-color 0.12s ease;
+  transition: border-color 0.12s ease, box-shadow 0.12s ease;
+}
+
+.sprint-card__badges {
+  display: flex;
+  flex: none;
+  flex-direction: column;
+  align-items: flex-end;
+  gap: var(--s1);
 }
 
 .sprint-card:hover {
   border-color: var(--accent);
+}
+
+/* The shadow doubles the border without moving the content. After the hover rule,
+   so the card keeps the AI color under the pointer. */
+.sprint-card--ai,
+.sprint-card--ai:hover {
+  border-color: var(--gain-line);
+  box-shadow: 0 0 0 1px var(--gain-line);
+}
+
+.sprint-card--ai:hover {
+  box-shadow: 0 0 0 1px var(--gain-line), 0 0 0 4px color-mix(in srgb, var(--gain-line) 30%, transparent);
 }
 
 .sprint-card__head {
@@ -1456,7 +1641,6 @@ select:focus-visible {
 
 .sprint-card__dates {
   margin-top: 2px;
-  font-family: var(--font-mono);
   font-variant-numeric: tabular-nums;
   font-size: 0.75rem;
   color: var(--ink-3);
@@ -1623,7 +1807,7 @@ dialog.modal::backdrop {
   .ledger__cell[data-label]::before {
     content: attr(data-label);
     font-family: var(--font-sans);
-    font-size: 0.625rem;
+    font-size: 0.6875rem;
     font-weight: 600;
     text-transform: uppercase;
     letter-spacing: 0.09em;
@@ -1665,7 +1849,7 @@ dialog.modal::backdrop {
 
 @media (max-width: 640px) {
   .container {
-    padding: 0 var(--s4);
+    padding-inline: var(--s4);
   }
 
   .page-head {
@@ -1694,6 +1878,46 @@ dialog.modal::backdrop {
 
   .form-actions .btn {
     width: 100%;
+  }
+}
+
+/* Fingers need 44px, and iOS zooms into fields with text under 16px. */
+@media (pointer: coarse) and (max-width: 1040px) {
+  .btn,
+  .icon-btn,
+  .segmented__item,
+  input:not([type='checkbox']),
+  select {
+    min-height: 44px;
+  }
+
+  .icon-btn,
+  .segmented__item {
+    min-width: 44px;
+    justify-content: center;
+  }
+
+  .topbar__controls .segmented {
+    padding-block: 0;
+  }
+
+  input:not([type='checkbox']),
+  select,
+  .choices__inner {
+    font-size: 1rem;
+  }
+
+  .choices__inner {
+    min-height: 44px;
+    padding-block: 8px;
+  }
+
+  .checkbox-label {
+    min-height: 44px;
+  }
+
+  .ledger-table--grouped .c-act {
+    width: 7.25rem;
   }
 }
 

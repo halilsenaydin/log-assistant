@@ -1,6 +1,6 @@
 mixin errorList(errors)
   if errors && errors.length
-    .alert.alert--error
+    .alert.alert--error(role="alert")
       ul
         each err in errors
           li= err
