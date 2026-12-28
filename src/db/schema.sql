@@ -6,6 +6,7 @@ CREATE TABLE IF NOT EXISTS sprints (
   start_date       TEXT NOT NULL,
   end_date         TEXT NOT NULL,
   capacity_minutes INTEGER NOT NULL DEFAULT 0,
+  leave_days       REAL NOT NULL DEFAULT 0 CHECK (leave_days >= 0),
   created_at       TEXT NOT NULL DEFAULT (strftime('%Y-%m-%dT%H:%M:%fZ', 'now')),
   CHECK (end_date >= start_date),
   CHECK (capacity_minutes >= 0)
@@ -26,7 +27,7 @@ CREATE TABLE IF NOT EXISTS entries (
   sprint_id          INTEGER NOT NULL REFERENCES sprints(id) ON DELETE CASCADE,
   task_id            INTEGER REFERENCES tasks(id) ON DELETE CASCADE,
   entry_date         TEXT NOT NULL,
-  kind               TEXT NOT NULL CHECK (kind IN ('work', 'meeting')),
+  kind               TEXT NOT NULL CHECK (kind IN ('work', 'meeting', 'ritual')),
   description        TEXT,
   duration_minutes   INTEGER NOT NULL CHECK (duration_minutes > 0),
   ai_used            INTEGER NOT NULL DEFAULT 0 CHECK (ai_used IN (0, 1)),

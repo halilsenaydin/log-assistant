@@ -14,10 +14,13 @@
     var preview = form.querySelector('#ai-gain-preview');
 
     /**
-     * Writes the gain between the logged duration and the no-AI estimate.
+     * Writes the gain between the logged duration and the no-AI estimate, and
+     * blocks saving an AI entry that gained nothing.
      * @returns {void}
      */
     function updatePreview() {
+      aiHours.setCustomValidity('');
+      preview.classList.remove('is-over');
       if (!aiUsed.checked) {
         preview.textContent = '';
         return;
@@ -27,16 +30,15 @@
       var withoutAi = window.timeUtils.parseHoursMinutesToMinutes(aiHours.value, aiMinutes.value);
       var gain = withoutAi - duration;
 
-      if (withoutAi <= 0) {
-        preview.textContent = '';
-      } else if (gain > 0) {
+      if (gain > 0) {
         preview.textContent = aiFields
           .getAttribute('data-gain-prefix')
           .replace('{{duration}}', window.timeUtils.minutesToLabel(gain, lang));
-      } else if (gain === 0) {
-        preview.textContent = aiFields.getAttribute('data-gain-none');
       } else {
-        preview.textContent = aiFields.getAttribute('data-gain-negative');
+        var message = aiFields.getAttribute('data-gain-none');
+        aiHours.setCustomValidity(message);
+        preview.classList.add('is-over');
+        preview.textContent = message;
       }
     }
 
@@ -63,6 +65,10 @@
       input.addEventListener('input', updatePreview);
     });
     aiUsed.addEventListener('change', updateAiVisibility);
+    // The fields only hold their reset values once the event has finished.
+    form.addEventListener('reset', function () {
+      setTimeout(updateAiVisibility);
+    });
 
     updateAiVisibility();
   }

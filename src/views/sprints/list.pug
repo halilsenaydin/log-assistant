@@ -18,14 +18,20 @@ block content
   else
     .sprint-grid
       each s in sprints
-        a.sprint-card(href=`/sprints/${s.id}`)
+        - var hasGain = s.sum_ai_gain_minutes > 0
+        - var aheadWithAi = hasGain && s.capacity_minutes > 0 && s.sum_spent_minutes + s.sum_ai_gain_minutes > s.capacity_minutes
+        a.sprint-card(href=`/sprints/${s.id}`, class=hasGain ? 'sprint-card--ai' : '')
           .sprint-card__head
             div
               h2.sprint-card__title= s.display_name
               if s.name
                 p.sprint-card__dates= formatDateRange(s.start_date, s.end_date)
-            span.badge.badge--mono= t('sprints.capacity_badge', { hours: minutesToDecimalHours(s.capacity_minutes) })
-          if s.capacity_minutes > 0
-            +meter(s.sum_estimate_minutes, s.capacity_minutes)
-          else
+            .sprint-card__badges
+              if hasGain
+                span.badge.badge--ai(title=aheadWithAi ? t('sprints.gain_over_capacity') : t('sprints.meter_ai_gain'))
+                  +icon('spark')
+                  = `AI +${minutesToLabel(s.sum_ai_gain_minutes)}`
+              span.badge= t('sprints.planned_badge', { duration: minutesToLabel(s.sum_estimate_minutes) })
+          +sprintMeter({ capacity: s.capacity_minutes, spent: s.sum_spent_minutes, gain: s.sum_ai_gain_minutes })
+          if s.capacity_minutes === 0
             p.hint= t('sprints.capacity_not_set')

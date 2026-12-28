@@ -1,11 +1,11 @@
 include common.pug
 
-mixin entryRow(entry, showTask, grouped)
+mixin entryRow(entry, showTask, hideDate)
   tr
-    if !grouped
-      td.col-date= entry.entry_date
+    if !hideDate
+      td.col-date= formatDate(entry.entry_date)
     td
-      span.badge(class=`badge--${entry.kind}`)= entry.kind === 'meeting' ? t('entries.kind_meeting') : t('entries.kind_work')
+      span.badge(class=`badge--${entry.kind}`)= t(`entries.kind_${entry.kind}`)
     td.is-num= minutesToLabel(entry.duration_minutes)
     td.is-num
       if entry.ai_used
@@ -27,16 +27,19 @@ mixin entryRow(entry, showTask, grouped)
           button.icon-btn.icon-btn--danger(type="submit", aria-label=t('common.delete'), title=t('common.delete'))
             +icon('trash')
 
-//- grouped: the day header already carries the date, so that column is dropped and
-//- the widths are fixed instead, keeping every day of the log aligned.
-mixin entryTable(entries, emptyText, showTask, grouped)
+//- grouped: the widths are fixed, keeping the tables of one card aligned. The day
+//- header already carries the date, so that column is dropped unless showDate is set.
+mixin entryTable(entries, emptyText, showTask, grouped, showDate)
+  - var hideDate = grouped && !showDate
   if !entries || entries.length === 0
     p.hint= emptyText || t('entries.no_records')
   else
     .table-scroll
-      table.ledger-table(class=[grouped && 'ledger-table--grouped', grouped && showTask && 'ledger-table--with-task'])
+      table.ledger-table(class=[grouped && 'ledger-table--grouped', grouped && showTask && 'ledger-table--with-task', grouped && showDate && 'ledger-table--with-date'])
         if grouped
           colgroup
+            if showDate
+              col.c-date
             col.c-kind
             col.c-dur
             col.c-ai
@@ -46,7 +49,7 @@ mixin entryTable(entries, emptyText, showTask, grouped)
             col.c-act
         thead
           tr
-            if !grouped
+            if !hideDate
               th= t('entries.field_date')
             th= t('entries.field_kind')
             th.is-num= t('entries.duration_label')
@@ -58,7 +61,7 @@ mixin entryTable(entries, emptyText, showTask, grouped)
               span.sr-only= t('entries.table_actions')
         tbody
           each entry in entries
-            +entryRow(entry, showTask, grouped)
+            +entryRow(entry, showTask, hideDate)
 
 mixin dayGroups(groups, showTask)
   .card
@@ -72,6 +75,22 @@ mixin dayGroups(groups, showTask)
             +icon('copy')
         .day__body
           +entryTable(group.entries, null, showTask, true)
+
+//- One kind of off-task time with its own total, laid out like a day of the log.
+//- tone matches the segment colors of the gap bar.
+mixin offTaskGroup(tone, label, entries, minutes)
+  if entries.length > 0
+    .day
+      .day__head
+        div
+          h3.day__date.off-task__name
+            span.ribbon__swatch(class=`is-${tone}`, aria-hidden="true")
+            = label
+          span.day__total
+            span.off-task__total= minutesToLabel(minutes)
+            = ` · ${t('sprints.record_count', { count: entries.length })}`
+      .day__body
+        +entryTable(entries, null, false, true, true)
 
 mixin entryForm(opts)
   - var v = opts.values || {}
@@ -87,18 +106,20 @@ mixin entryForm(opts)
         select#kind(name="kind", required)
           option(value="work", selected=(v.kind || 'work') === 'work')= t('entries.kind_work')
           option(value="meeting", selected=v.kind === 'meeting')= t('entries.kind_meeting')
+          option(value="ritual", selected=v.kind === 'ritual')= t('entries.kind_ritual')
       .field.field--wide
         label(for="task_id")= t('entries.field_task')
         select#task_id(name="task_id")
           option(value="", selected=!selectedTaskId)= t('entries.task_unrelated')
           each ta in (opts.tasks || [])
             option(value=ta.id, selected=String(selectedTaskId) === String(ta.id))= `#${ta.project_no} · ${ta.title}`
+        p.hint#ritual-hint(hidden)= t('entries.ritual_hint')
       .field.field--wide
         label(for="description")= t('entries.field_description')
         input#description(type="text", name="description", value=v.description || '', placeholder=t('entries.description_placeholder'))
 
-    .field
-      label= t('entries.duration_label')
+    .field(role="group", aria-labelledby="duration-label")
+      label#duration-label= t('entries.duration_label')
       .quick-durations
         button.btn.btn--chip(type="button", data-set-duration="30")= t('entries.duration_quick_30')
         button.btn.btn--chip(type="button", data-set-duration="60")= t('entries.duration_quick_60')
@@ -114,14 +135,14 @@ mixin entryForm(opts)
       label.checkbox-label
         input#ai_used.checkbox--lg(type="checkbox", name="ai_used", checked=!!v.ai_used)
         span= t('entries.ai_used_label')
-      #ai-fields(class=v.ai_used ? '' : 'is-hidden', data-gain-prefix=t('entries.ai_gain_prefix', { duration: '{{duration}}' }), data-gain-none=t('entries.ai_gain_none'), data-gain-negative=t('validation.ai_without_too_low'))
-        label= t('entries.ai_without_label')
-        .duration-inputs
+      #ai-fields(class=v.ai_used ? '' : 'is-hidden', data-gain-prefix=t('entries.ai_gain_prefix', { duration: '{{duration}}' }), data-gain-none=t('validation.ai_no_gain'))
+        label#ai-without-label= t('entries.ai_without_label')
+        .duration-inputs(role="group", aria-labelledby="ai-without-label", aria-describedby="ai-gain-preview")
           input#ai_without_hours(type="number", name="ai_without_hours", min="0", value=v.ai_without_hours || 0)
           label(for="ai_without_hours")= t('entries.unit_hours')
           input#ai_without_minutes(type="number", name="ai_without_minutes", min="0", max="59", value=v.ai_without_minutes || 0)
           label(for="ai_without_minutes")= t('entries.unit_minutes')
-        p#ai-gain-preview
+        p#ai-gain-preview(aria-live="polite")
 
     .form-actions
       if opts.cancelUrl

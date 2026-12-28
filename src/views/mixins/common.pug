@@ -1,4 +1,6 @@
 - var MINUTES_PER_WORKDAY = HOURS_PER_WEEKDAY * 60
+//- Attributes that bar-tip.js reads to name the hovered part of a bar.
+- var tip = function (label, minutes) { return { 'data-tip-label': label, 'data-tip-value': minutesToLabel(minutes) } }
 
 mixin icon(name)
   case name
@@ -11,6 +13,9 @@ mixin icon(name)
     when 'trash'
       svg(viewBox="0 0 16 16", fill="none", stroke="currentColor", stroke-width="1.4", stroke-linecap="round", stroke-linejoin="round", aria-hidden="true")
         path(d="M2.8 4.4h10.4M6.4 4.4V2.8h3.2v1.6M4.4 4.4l.6 8.8h6l.6-8.8")
+    when 'spark'
+      svg(viewBox="0 0 16 16", fill="currentColor", aria-hidden="true")
+        path(d="M8 1.5l1.6 4.9 4.9 1.6-4.9 1.6L8 14.5l-1.6-4.9L1.5 8l4.9-1.6z")
     when 'copy'
       svg(viewBox="0 0 16 16", fill="none", stroke="currentColor", stroke-width="1.3", stroke-linejoin="round", aria-hidden="true")
         rect(x="5.6", y="5.6", width="7.6", height="7.6", rx="1.4")
@@ -26,12 +31,61 @@ mixin meter(valueMinutes, maxMinutes, gainMinutes, showLabel)
   - var scale = Math.max(max, value + gain, 1)
   - var pctOf = function (v) { return Math.max(0, Math.min(100, (v / scale) * 100)) }
   .meter(class=max > 0 && value > max ? 'is-over' : '')
-    .meter__track
-      .meter__fill(style=`--w:${pctOf(value)}%`)
-      if gain > 0
-        .meter__gain(style=`--x:${pctOf(value)}%;--w:${pctOf(gain)}%`)
+    .bar-hit
+      .meter__track
+        .meter__fill(style=`--w:${pctOf(value)}%`)&attributes(tip(t('tasks.col_spent'), value))
+        if gain > 0
+          .meter__gain(style=`--x:${pctOf(value)}%;--w:${pctOf(gain)}%`)&attributes(tip(t('tasks.col_ai_gain'), gain))
     if showLabel !== false
       span.meter__label= `${minutesToLabel(value)} / ${minutesToLabel(max)}`
+
+//- Spent plus AI gain against the capacity. Red only when the spent time itself is
+//- over; otherwise any AI gain gives the label its color.
+mixin sprintMeter(opts)
+  - var total = opts.spent + opts.gain
+  - var scale = Math.max(opts.capacity, total, 1)
+  - var pctOf = function (v) { return (v / scale) * 100 }
+  - var tone = opts.capacity > 0 && opts.spent > opts.capacity ? 'is-over' : (opts.gain > 0 ? 'has-gain' : '')
+  .meter.sprint-meter(class=tone)
+    .bar-hit
+      .meter__track
+        .meter__fill(style=`--w:${pctOf(opts.spent)}%`)&attributes(tip(t('sprints.meter_spent'), opts.spent))
+        if opts.gain > 0
+          .meter__gain(style=`--x:${pctOf(opts.spent)}%;--w:${pctOf(opts.gain)}%`)&attributes(tip(t('sprints.meter_ai_gain'), opts.gain))
+        if opts.capacity > 0 && total > opts.capacity
+          .meter__cap(style=`left:${pctOf(opts.capacity)}%`)&attributes(tip(t('sprints.meter_capacity'), opts.capacity))
+    span.meter__label
+      = minutesToLabel(opts.spent)
+      if opts.gain > 0
+        = ` + ${minutesToLabel(opts.gain)} AI = ${minutesToLabel(total)}`
+      if opts.capacity > 0
+        = ` /\u00a0${minutesToLabel(opts.capacity)}`
+
+//- Rituals and unrelated work on the time the capacity leaves for them.
+mixin gapBar(ritual, unrelated, gap)
+  - var scale = Math.max(gap, ritual + unrelated, 1)
+  - var pctOf = function (v) { return (v / scale) * 100 }
+  .gap
+    .gap__head
+      h3.eyebrow= t('sprints.gap_title')
+      span.num= `${minutesToLabel(ritual + unrelated)} / ${minutesToLabel(gap)}`
+    .bar-hit
+      .meter__track
+        if ritual > 0
+          .meter__part.is-ritual(style=`--x:0%;--w:${pctOf(ritual)}%`)&attributes(tip(t('sprints.gap_ritual'), ritual))
+        if unrelated > 0
+          .meter__part.is-unrelated(style=`--x:${pctOf(ritual)}%;--w:${pctOf(unrelated)}%`)&attributes(tip(t('sprints.gap_unrelated'), unrelated))
+        if ritual + unrelated > gap
+          .meter__cap(style=`left:${pctOf(gap)}%`)&attributes(tip(t('sprints.gap_size'), gap))
+    .ribbon__legend.legend--plain
+      .ribbon__key
+        span.ribbon__swatch.is-ritual(aria-hidden="true")
+        span= t('sprints.gap_ritual')
+        span.ribbon__key-value= minutesToLabel(ritual)
+      .ribbon__key
+        span.ribbon__swatch.is-unrelated(aria-hidden="true")
+        span= t('sprints.gap_unrelated')
+        span.ribbon__key-value= minutesToLabel(unrelated)
 
 //- Plots planned, spent, the without-AI counterfactual and capacity on one scale.
 mixin capacityRibbon(opts)
@@ -55,17 +109,17 @@ mixin capacityRibbon(opts)
       .ribbon__lane
         .ribbon__lane-head
           span.eyebrow= t('sprints.meter_planned')
-        .ribbon__track
-          .ribbon__bar.ribbon__bar--planned(style=`--w:${pctOf(planned)}%`)
+        .ribbon__track.bar-hit
+          .ribbon__bar.ribbon__bar--planned(style=`--w:${pctOf(planned)}%`)&attributes(tip(t('sprints.meter_planned'), planned))
       .ribbon__lane
         .ribbon__lane-head
           span.eyebrow= t('sprints.meter_spent')
-        .ribbon__track
-          .ribbon__bar.ribbon__bar--spent(style=`--w:${pctOf(spent)}%`)
+        .ribbon__track.bar-hit
+          .ribbon__bar.ribbon__bar--spent(class=capacity > 0 && spent > capacity ? 'is-over' : '', style=`--w:${pctOf(spent)}%`)&attributes(tip(t('sprints.meter_spent'), spent))
           if gain > 0
-            .ribbon__bar.ribbon__bar--gain(style=`--x:${pctOf(spent)}%;--w:${pctOf(gain)}%`)
+            .ribbon__bar.ribbon__bar--gain(style=`--x:${pctOf(spent)}%;--w:${pctOf(gain)}%`)&attributes(tip(t('sprints.meter_ai_gain'), gain))
       if capacity > 0
-        .ribbon__cap(class=capPct > 88 ? 'ribbon__cap--edge' : '', style=`left:${capPct}%`)
+        .ribbon__cap.bar-hit(class=capPct > 88 ? 'ribbon__cap--edge' : '', style=`left:${capPct}%`)&attributes(tip(t('sprints.meter_capacity'), capacity))
           span.ribbon__cap-label= t('sprints.meter_capacity')
     .ribbon__legend
       .ribbon__key
@@ -73,13 +127,13 @@ mixin capacityRibbon(opts)
         span= t('sprints.meter_planned')
         span.ribbon__key-value= minutesToLabel(planned)
       .ribbon__key
-        span.ribbon__swatch.ribbon__swatch--spent(aria-hidden="true")
+        span.ribbon__swatch.ribbon__swatch--spent(class=capacity > 0 && spent > capacity ? 'is-over' : '', aria-hidden="true")
         span= t('sprints.meter_spent')
         span.ribbon__key-value= minutesToLabel(spent)
       .ribbon__key
         span.ribbon__swatch.ribbon__swatch--gain(aria-hidden="true")
         span= t('sprints.meter_ai_gain')
-        span.ribbon__key-value= minutesToLabel(gain)
+        span.ribbon__key-value(class=gain > 0 ? 'is-gain' : '')= minutesToLabel(gain)
       if capacity > 0
         .ribbon__key
           span.ribbon__swatch.ribbon__swatch--cap(aria-hidden="true")

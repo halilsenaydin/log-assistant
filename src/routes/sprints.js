@@ -7,7 +7,7 @@ const { renderValidationError } = require('../utils/validation');
 
 const router = express.Router();
 
-/** GET /sprints — all sprints with their planned effort. */
+/** GET /sprints — all sprints with their planned and spent effort. */
 router.get('/', (req, res) => {
   const sprints = sprintService.getAllSprints(req.lang);
   res.render('sprints/list', { title: res.locals.t('sprints.list_title'), sprints });

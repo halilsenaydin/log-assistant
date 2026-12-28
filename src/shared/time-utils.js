@@ -13,6 +13,7 @@
   'use strict';
 
   var HOURS_PER_WEEKDAY = 6;
+  var HOURS_PER_FULL_DAY = 8;
 
   var MONTHS = {
     tr: ['Oca', 'Şub', 'Mar', 'Nis', 'May', 'Haz', 'Tem', 'Ağu', 'Eyl', 'Eki', 'Kas', 'Ara'],
@@ -101,6 +102,17 @@
   }
 
   /**
+   * Counts the weekdays actually worked in an inclusive date range.
+   * @param {string} startISO Start date as `YYYY-MM-DD`.
+   * @param {string} endISO End date as `YYYY-MM-DD`.
+   * @param {number} leaveDays Days of leave or holiday; may be fractional.
+   * @returns {number} Working days, never negative.
+   */
+  function workingDaysBetween(startISO, endISO, leaveDays) {
+    return Math.max(0, weekdayCountBetween(startISO, endISO) - leaveDays);
+  }
+
+  /**
    * Suggests a sprint capacity from the weekdays it spans.
    * @param {string} startISO Start date as `YYYY-MM-DD`.
    * @param {string} endISO End date as `YYYY-MM-DD`.
@@ -143,12 +155,14 @@
 
   return {
     HOURS_PER_WEEKDAY: HOURS_PER_WEEKDAY,
+    HOURS_PER_FULL_DAY: HOURS_PER_FULL_DAY,
     minutesToLabel: minutesToLabel,
     formatWorklogDuration: formatWorklogDuration,
     parseHoursMinutesToMinutes: parseHoursMinutesToMinutes,
     splitMinutes: splitMinutes,
     minutesToDecimalHours: minutesToDecimalHours,
     weekdayCountBetween: weekdayCountBetween,
+    workingDaysBetween: workingDaysBetween,
     suggestedCapacityMinutes: suggestedCapacityMinutes,
     formatDate: formatDate,
     formatDateRange: formatDateRange,

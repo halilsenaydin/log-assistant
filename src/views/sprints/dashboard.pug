@@ -15,9 +15,12 @@ block content
       a.eyebrow(href="/sprints")= t('sprints.list_title')
       h1.page-head__title= sprint.display_name
       .page-head__meta
-        span.num= range
+        span= range
         span.sep ·
         span= t('sprints.meta_weekdays', { count: weekdays })
+        if sprint.leave_days > 0
+          span.sep ·
+          span= t('sprints.meta_leave', { count: sprint.leave_days })
         span.sep ·
         span= t('sprints.meta_tasks', { count: tasks.length })
     .page-head__actions
@@ -36,12 +39,18 @@ block content
         if overCapacity
           .alert.alert--warning= t('sprints.capacity_over')
         p.hint= t('sprints.meter_gain_hint')
+      if sprint.capacity_minutes > 0
+        +gapBar(sumRitualMinutes, sumUnrelatedMinutes, balance.gap)
+        if balance.fromGap > 0
+          .alert.alert--warning= t('sprints.from_gap', { duration: minutesToLabel(balance.fromGap) })
+        if balance.overtime > 0
+          .alert.alert--error= t('sprints.overtime', { duration: minutesToLabel(balance.overtime), total: minutesToLabel(balance.total) })
 
   section.section
     .section__head
       .section__head-left
         h2.section__title= t('sprints.tasks_title')
-        span.badge.badge--mono= tasks.length
+        span.badge= tasks.length
       button.btn.btn--primary(type="button", data-open-task-modal)= t('sprints.add_task_button')
     if tasks.length === 0
       .empty
@@ -54,15 +63,15 @@ block content
     .section__head
       .section__head-left
         h2.section__title= t('sprints.unrelated_title')
-        span.num.hint= minutesToLabel(sumUnrelatedMinutes)
       button.btn(type="button", data-open-entry-modal)= t('entries.add_button')
     p.section__hint= t('sprints.unrelated_hint')
-    if unrelatedEntries.length === 0
+    if ritualEntries.length + unrelatedEntries.length === 0
       .empty
         p= t('sprints.unrelated_empty')
     else
       .card
-        +entryTable(unrelatedEntries, t('sprints.unrelated_empty'))
+        +offTaskGroup('ritual', t('sprints.gap_ritual'), ritualEntries, sumRitualMinutes)
+        +offTaskGroup('unrelated', t('sprints.gap_unrelated'), unrelatedEntries, sumUnrelatedMinutes)
 
   section.section
     .section__head
